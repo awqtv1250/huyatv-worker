@@ -412,7 +412,7 @@ function douyuSign(code, rid, did, tt){
       if(m[2]==='+=') v[i]=(v[i]+val)|0; else if(m[2]==='-=') v[i]=(v[i]-val)|0; else v[i]^=val;
       continue;
     }
-    m=st.match(/^v\[(\d+)\]=\(v\[\d+\](<<|>>>)\(lk\[(\d+)\]%16\)\)\|\(v\[\d+\](?:<<|>>>)\(32-\(lk\[\d+\]%16\)\)\)$/);
+    m=st.match(/^v\[(\d+)\]=\(v\[\d+\](<<|>>>)\(+lk\[(\d+)\]%16\)+\)\|\(v\[\d+\](?:<<|>>>)\(32-\(lk\[\d+\]%16\)\)\)$/);
     if(m){ opCount++; const i=+m[1]; const r=(((lk[+m[3]]|0)%16)+16)%16;
       if(m[2]==='<<') v[i]=((v[i]<<r)|(v[i]>>>(32-r)))|0;
       else v[i]=((v[i]>>>r)|(v[i]<<(32-r)))|0;
@@ -461,7 +461,7 @@ function douyuSign(code, rid, did, tt){
   const opsAt=strc.indexOf('re[0]');
   const opsEnd=strc.indexOf('{var hc=');
   const innerOps=strc.slice(opsAt, opsEnd);
-  const iopRe=/re\[(\d+)\](\+=|-=|\^=)k2\[(\d+)\];|re\[(\d+)\]=\(re\[\d+\](>>>|<<)\(k2\[(\d+)\]%16\)\)/g;
+  const iopRe=/re\[(\d+)\](\+=|-=|\^=)k2\[(\d+)\];|re\[(\d+)\]=\(re\[\d+\](>>>|<<)\(+k2\[(\d+)\]%16\)+\)/g;
   let im, iCount=0;
   while((im=iopRe.exec(innerOps))){
     iCount++;
