@@ -398,7 +398,8 @@ function douyuSign(code, rid, did, tt){
   if(!vm2) throw new Error('douyu sign parse fail len='+code.length+' seg='+seg.slice(0,120).replace(/\s+/g,' '));
   const vname=vm2[1];
   const v=parseArray(code, vname).map(x=>x|0);
-  const init=seg.match(/for\(var O=0;O<(\d+);O\+\+\)\{v\[O\]\^=(0x[0-9a-fA-F]+|\d+);\}/);
+  const init=seg.match(/for\(var O=0;O<(\d+);O\+\+\)\{?v\[O\]\^=(0x[0-9a-fA-F]+|\d+)/);
+  if(!init) throw new Error('douyu init parse fail seg='+seg.slice(seg.indexOf('slice(0)'),seg.indexOf('slice(0)')+160));
   const initN=Number(init[1]), initX=Number(init[2])|0;
   for(let i=0;i<initN;i++) v[i]^=initX;
   const teaAt=seg.indexOf('for(var I=0;');
@@ -417,7 +418,9 @@ function douyuSign(code, rid, did, tt){
   }
   const tea=seg.slice(teaAt);
   const tm=tea.match(/v0=v\[I\]\^k2\[(\d+)\],v1=v\[I\+1\]\^k2\[(\d+)\]/);
+  if(!tm) throw new Error('douyu tea parse fail tea='+tea.slice(0,160));
   const tm2=tea.match(/v\[I\]=v0\^k2\[(\d+)\];v\[I\+1\]=v1\^k2\[(\d+)\]/);
+  if(!tm2) throw new Error('douyu tea2 parse fail');
   const d=0x9E3779B9|0;
   for(let I=0;I<v.length;I+=2){
     let v0=v[I]^(k2[+tm[1]]|0), v1=v[I+1]^(k2[+tm[2]]|0);
@@ -435,7 +438,9 @@ function douyuSign(code, rid, did, tt){
   let strc='';
   for(const x of v) strc+=String.fromCharCode(x&0xff,(x>>>8)&0xff,(x>>>16)&0xff,(x>>>24)&0xff);
   // inner algorithm
-  const ver=strc.match(/"(\d{12})"/)[1];
+  const verm=strc.match(/"(\d{12})"/);
+  if(!verm) throw new Error('douyu inner parse fail strc='+strc.slice(0,120));
+  const ver=verm[1];
   const ik2=parseArray(strc,'k2');
   const rb=md5hex(String(rid)+did+tt+ver);
   const re=[];
