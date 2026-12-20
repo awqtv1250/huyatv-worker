@@ -748,12 +748,30 @@ function homepage(url) {
   var room = document.getElementById('room');
   var result = document.getElementById('result');
   var link = document.getElementById('link');
+  var platform = 'huya';
+  var platNames = { huya: '虎牙', douyu: '斗鱼', douyin: '抖音' };
+  document.querySelectorAll('.plat').forEach(function (b) {
+    b.onclick = function () {
+      platform = b.getAttribute('data-p');
+      document.querySelectorAll('.plat').forEach(function (x) { x.classList.add('ghost'); });
+      b.classList.remove('ghost');
+      document.getElementById('roomlabel').textContent = platNames[platform] + '房间号';
+      result.classList.remove('show');
+    };
+  });
+  function m3uUrl(id) {
+    return platform === 'huya'
+      ? location.origin + '/m3u?ids=' + id
+      : location.origin + '/m3u?platform=' + platform + '&ids=' + id;
+  }
   function build() {
     var id = room.value.trim();
-    if (!/^\\d{1,12}$/.test(id)) { alert('请输入纯数字房间号'); room.focus(); return ''; }
-    var u = location.origin + '/?id=' + id;
+    if (!/^\\d{1,15}$/.test(id)) { alert('请输入纯数字房间号'); room.focus(); return ''; }
+    var u = platform === 'huya' ? location.origin + '/hls/' + id + '.m3u8?cdn=hs&seg=direct'
+      : platform === 'douyu' ? location.origin + '/douyu/' + id
+      : location.origin + '/douyin/' + id + '.m3u8';
     link.textContent = u;
-    document.getElementById('m3usingle').textContent = location.origin + '/m3u?ids=' + id;
+    document.getElementById('m3usingle').textContent = m3uUrl(id);
     result.classList.add('show');
     return u;
   }
@@ -778,7 +796,7 @@ function homepage(url) {
   document.getElementById('copysingle').onclick = function () {
     var id = room.value.trim();
     if (!/^\d{1,12}$/.test(id)) { alert('请输入纯数字房间号'); return; }
-    var u = location.origin + '/m3u?ids=' + id;
+    var u = m3uUrl(id);
     if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { alert('已复制'); });
   };
   document.getElementById('open').onclick = function () {
