@@ -19,6 +19,10 @@ export default {
       return text("ok", 200);
     }
 
+    const hlsMatch = path.match(/^\/hls\/(\d{1,12})\.m3u8$/);
+    if (hlsMatch) return hlsProxy(url, hlsMatch[1]);
+    if (path === "/seg") return segProxy(url);
+
     if (path === "/live.m3u" || path === "/m3u") {
       return playlist(url);
     }
@@ -101,13 +105,102 @@ async function playlist(url) {
   let out = "#EXTM3U\n";
   for (const c of list) {
     out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
-    out += `${url.origin}/?id=${c.id}${type}${cdnParam}${ratioParam}\n`;
+    if (url.searchParams.get("mode") === "proxy") {
+      out += `${url.origin}/hls/${c.id}.m3u8?cdn=${cdn || "hs"}${ratioParam}\n`;
+    } else {
+      out += `${url.origin}/?id=${c.id}${type}${cdnParam}${ratioParam}\n`;
+    }
   }
   return new Response(out, {
     status: 200,
     headers: {
       "Content-Type": "audio/x-mpegurl; charset=utf-8",
       "Content-Disposition": 'inline; filename="huyatv.m3u"',
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+
+const UPSTREAM_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Referer: "https://www.huya.com/",
+};
+
+function b64urlEncode(s) {
+  return btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlDecode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return decodeURIComponent(escape(atob(s)));
+}
+
+function rewritePlaylist(textBody, baseUrl, origin) {
+  return textBody.split("\n").map((line) => {
+    const t = line.trim();
+    if (!t) return line;
+    if (t.startsWith("#")) {
+      return line.replace(/URI="([^"]+)"/g, (m, uri) => {
+        const abs = new URL(uri, baseUrl).toString();
+        return `URI="${origin}/seg?u=${b64urlEncode(abs)}"`;
+      });
+    }
+    const abs = new URL(t, baseUrl).toString();
+    return `${origin}/seg?u=${b64urlEncode(abs)}`;
+  }).join("\n");
+}
+
+async function hlsProxy(url, id) {
+  const cdnWanted = (url.searchParams.get("cdn") || "hs").toUpperCase();
+  const ratio = url.searchParams.get("ratio") || "";
+  let room;
+  try { room = await fetchRoom(id); } catch (e) { return text("查询虎牙接口失败", 502); }
+  if (!room || !room.live || room.lines.length === 0) return text("主播未开播", 404);
+  const line = pickLine(room.lines, cdnWanted);
+  const streamUrl = buildStreamUrl(line, "hls", ratio);
+  if (!streamUrl) return text("未找到可用直播线路", 502);
+  const resp = await fetch(streamUrl, { headers: UPSTREAM_HEADERS, cf: { cacheTtl: 0, cacheEverything: false } });
+  if (!resp.ok) return text("上游播放列表请求失败 " + resp.status, 502);
+  const body = await resp.text();
+  const rewritten = rewritePlaylist(body, streamUrl, url.origin);
+  const debug = url.searchParams.get("debug") === "1";
+  return new Response(rewritten, {
+    status: 200,
+    headers: {
+      "Content-Type": debug ? "text/plain; charset=utf-8" : "application/vnd.apple.mpegurl; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+async function segProxy(url) {
+  let target;
+  try { target = b64urlDecode(url.searchParams.get("u") || ""); } catch (e) { return text("bad u", 400); }
+  let tu;
+  try { tu = new URL(target); } catch (e) { return text("bad url", 400); }
+  if (!/(^|\.)huya\.com$/i.test(tu.hostname)) return text("host not allowed", 403);
+  const resp = await fetch(tu.toString(), { headers: UPSTREAM_HEADERS, cf: { cacheTtl: 0, cacheEverything: false } });
+  if (!resp.ok) return text("上游分片请求失败 " + resp.status, 502);
+  const ct = resp.headers.get("content-type") || "";
+  if (tu.pathname.endsWith(".m3u8") || ct.includes("mpegurl")) {
+    const body = await resp.text();
+    return new Response(rewritePlaylist(body, tu.toString(), url.origin), {
+      status: 200,
+      headers: {
+        "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      },
+    });
+  }
+  return new Response(resp.body, {
+    status: 200,
+    headers: {
+      "Content-Type": ct || "video/mp2t",
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": "*",
     },
