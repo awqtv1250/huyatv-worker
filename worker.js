@@ -7,6 +7,9 @@
 
 const CDN_ORDER = ["HS", "TX", "AL"]; // HS 线路 antiCode 可复用、重连更稳，优先
 
+// 预置频道：虎牙影视/电视剧房间（来自用户现有订阅清单，房间号固定）
+const CHANNELS = [{"id": "11602081", "name": "三国演义", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/三国演义.png"}, {"id": "26355866", "name": "与凤行", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "26355767", "name": "乌龙闯情关", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/乌龙闯情关.png"}, {"id": "30080238", "name": "亮剑", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/亮剑.png"}, {"id": "23734256", "name": "使徒行者", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11342403", "name": "倚天屠龙记", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/倚天屠龙记苏有朋.png"}, {"id": "23734246", "name": "倚天屠龙记", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465856", "name": "刑事侦缉档案", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465852", "name": "创世纪", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "26355763", "name": "唐诡之西行", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "11342430", "name": "士兵突击", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/士兵突击.png"}, {"id": "29465850", "name": "大唐双龙传", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23865161", "name": "大时代", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23903130", "name": "大秦赋", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "20985816", "name": "天龙八部", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/天龙八部.png"}, {"id": "29465868", "name": "如懿传", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "29465853", "name": "妙手仁心", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "30080146", "name": "寻秦记", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465849", "name": "封神榜", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23824164", "name": "射雕英雄传", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11352958", "name": "少年包青天第一部", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/少年包青天1.png"}, {"id": "11342425", "name": "少年包青天第二部", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/少年包青天2.png"}, {"id": "11352960", "name": "庆余年", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/庆余年.png"}, {"id": "11342418", "name": "康熙微服私访记", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "11352940", "name": "康熙王朝", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/康熙王朝.png"}, {"id": "26355864", "name": "延禧攻略", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/延禧攻略.png"}, {"id": "29465855", "name": "扫黄先锋", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11352944", "name": "新三国", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/新三国.png"}, {"id": "11342384", "name": "新水浒传", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/新水浒.png"}, {"id": "30080233", "name": "无心法师", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23860039", "name": "柳舟计", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "26355765", "name": "梦中的那片海", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "29465854", "name": "楚汉骄雄", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23734169", "name": "永夜星河", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "23863804", "name": "法政先锋", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465851", "name": "洗冤录", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23903123", "name": "活佛济公3", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23865036", "name": "流水迢迢", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "11336726", "name": "爱情公寓", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/爱情公寓.png"}, {"id": "29982636", "name": "特种兵之火凤凰", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/特种兵之火凤凰.png"}, {"id": "23865142", "name": "玫瑰的故事", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "11352964", "name": "神雕侠侣", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/神雕侠侣.png"}, {"id": "26355790", "name": "笑傲江湖", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/笑傲江湖.png"}, {"id": "29465858", "name": "笑看风云", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11352975", "name": "芈月传", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "26355861", "name": "西游记", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/电视剧.png"}, {"id": "29465859", "name": "西游记2", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23863796", "name": "野蛮亲家", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465847", "name": "金枝欲孽", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "23903183", "name": "鉴证实录", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11342396", "name": "铁齿铜牙纪晓岚", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/铁齿铜牙纪晓岚.png"}, {"id": "29465857", "name": "陀枪师姐", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "29465862", "name": "陈情令", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/陈情令.png"}, {"id": "29580970", "name": "雪豹", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/雪豹.png"}, {"id": "11352898", "name": "鬼吹灯之云南虫谷", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/云南虫谷.png"}, {"id": "11602075", "name": "鬼吹灯之怒晴湘西", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/怒晴湘西.png"}, {"id": "11352871", "name": "鬼吹灯之精绝古城", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/精绝古城.png"}, {"id": "29465863", "name": "鬼吹灯之龙岭迷窟", "group": "电视剧频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/龙岭迷窟.png"}, {"id": "23650774", "name": "鹿鼎记", "group": "电视剧频道", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/埋堆堆.png"}, {"id": "11342424", "name": "刘德华电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11352941", "name": "功夫电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "29982675", "name": "古天乐电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342412", "name": "周星驰电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342428", "name": "宇宙科幻合集", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "21059581", "name": "强森电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "21059577", "name": "怪兽电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342386", "name": "成龙电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "21059574", "name": "战争电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342390", "name": "李连杰电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342421", "name": "林正英电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "21059579", "name": "枪战电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342427", "name": "武侠电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11601968", "name": "沈腾电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "30080229", "name": "狄仁杰电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342414", "name": "玄幻电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11602058", "name": "王晶电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11352935", "name": "甄子丹电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11352962", "name": "罪犯电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "21059585", "name": "谍战电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11601986", "name": "贺岁电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11342435", "name": "金庸武侠", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11352876", "name": "黄渤电影", "group": "点播电影", "logo": "https://gitee.com/suxuang/logo/raw/master/mylogo/虎牙直播.png"}, {"id": "11601966", "name": "七龙珠", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/七龙珠.png"}, {"id": "11342413", "name": "中华小当家", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/中华小当家.png"}, {"id": "30080236", "name": "名侦探柯南", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/名侦探柯南.png"}, {"id": "11601963", "name": "哆啦A梦", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/哆啦A梦.png"}, {"id": "23865080", "name": "喜羊羊与灰太狼", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/喜羊羊灰太狼.png"}, {"id": "11352879", "name": "猫和老鼠", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/猫和老鼠.png"}, {"id": "23749096", "name": "精灵宝可梦", "group": "动画频道", "logo": "https://ghproxy.net/raw.githubusercontent.com/suxuang/myIPTV/main/img/精灵宝可梦.png"}];
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -14,6 +17,10 @@ export default {
 
     if (path === "/health") {
       return text("ok", 200);
+    }
+
+    if (path === "/live.m3u" || path === "/m3u") {
+      return playlist(url);
     }
 
     // /123456 形式也认作房间号
@@ -70,6 +77,38 @@ export default {
     });
   },
 };
+
+
+async function playlist(url) {
+  const type = (url.searchParams.get("type") || "").toLowerCase() === "hls" ? "&type=hls" : "";
+  const idsParam = url.searchParams.get("ids") || "";
+  let list;
+  if (idsParam) {
+    const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,12}$/.test(s)).slice(0, 100);
+    list = await Promise.all(ids.map(async (id) => {
+      let name = "虎牙 " + id;
+      try { const r = await fetchRoom(id); if (r && r.nick) name = r.nick; } catch (e) {}
+      return { id, name, group: "虎牙直播", logo: "" };
+    }));
+  } else {
+    list = CHANNELS;
+  }
+  const esc = (s) => String(s || "").replace(/"/g, "");
+  let out = "#EXTM3U\n";
+  for (const c of list) {
+    out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
+    out += `${url.origin}/?id=${c.id}${type}\n`;
+  }
+  return new Response(out, {
+    status: 200,
+    headers: {
+      "Content-Type": "audio/x-mpegurl; charset=utf-8",
+      "Content-Disposition": 'inline; filename="huyatv.m3u"',
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
 
 async function fetchRoom(id) {
   const api =
@@ -240,6 +279,16 @@ function homepage(url) {
     <p class="hint">房间号就是虎牙直播间地址里的数字，例如 huya.com/<b>30287258</b>。也可以直接用 <code>${origin}/?id=房间号</code>，加 <code>&amp;type=hls</code> 可切换 HLS 格式。</p>
   </div>
 
+  <div class="card" style="margin-top:18px">
+    <label>M3U 订阅（预置影视/电视剧频道，填进播放器订阅即可）</label>
+    <div class="linkbox" id="m3ulink"></div>
+    <div class="row">
+      <button id="copym3u" type="button">复制订阅地址</button>
+      <button id="openm3u" type="button" class="ghost">查看频道列表</button>
+    </div>
+    <p class="hint">也可以自定义：<code>${origin}/m3u?ids=房间号1,房间号2</code> 生成你自己的频道列表。</p>
+  </div>
+
   <div class="grid">
     <div class="tile"><h3><span class="num">1</span>找房间号</h3><p>打开虎牙直播，进入直播间，复制地址栏里的数字 ID。</p></div>
     <div class="tile"><h3><span class="num">2</span>生成链接</h3><p>把房间号填到上面，生成专属播放链接并复制。</p></div>
@@ -272,6 +321,12 @@ function homepage(url) {
       document.execCommand('copy'); t.remove(); alert('已复制');
     }
   };
+  var m3u = location.origin + '/live.m3u';
+  document.getElementById('m3ulink').textContent = m3u;
+  document.getElementById('copym3u').onclick = function () {
+    if (navigator.clipboard) navigator.clipboard.writeText(m3u).then(function () { alert('已复制'); });
+  };
+  document.getElementById('openm3u').onclick = function () { window.open(m3u, '_blank'); };
   document.getElementById('open').onclick = function () {
     var u = build(); if (u) window.open(u, '_blank');
   };
