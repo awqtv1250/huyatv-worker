@@ -564,7 +564,7 @@ const DOUYIN_HEADERS = {
   "Accept-Language": "zh-CN,zh;q=0.9",
 };
 
-async function fetchDouyin(webRid) {
+async function fetchDouyinOnce(webRid) {
   let cookie = "";
   try {
     const home = await fetch("https://live.douyin.com/", {
@@ -586,7 +586,7 @@ async function fetchDouyin(webRid) {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   const bodyText = await resp.text();
-  if (!bodyText) throw new Error("抖音接口空响应（可能被风控拦截）");
+  if (!bodyText) return null;
   const j = JSON.parse(bodyText);
   const room = j.data && j.data.data && j.data.data[0];
   if (!room) return null;
@@ -600,6 +600,17 @@ async function fetchDouyin(webRid) {
     hls: hlsMap.FULL_HD1 || hlsMap.HD1 || su.hls_pull_url || "",
     flv: flvMap.FULL_HD1 || flvMap.HD1 || "",
   };
+}
+
+async function fetchDouyin(webRid) {
+  // 抖音风控时好时坏：换 cookie 重试几次（参考同类站服务端带 ttwid 请求的做法）
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const r = await fetchDouyinOnce(webRid);
+      if (r) return r;
+    } catch (e) {}
+  }
+  throw new Error("抖音接口空响应（可能被风控拦截）");
 }
 
 async function douyinPlay(url, id) {
