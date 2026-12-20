@@ -703,11 +703,16 @@ function homepage(url) {
 <body>
 <div class="wrap">
   <span class="badge">实时解析 · 禁用缓存 · 多线路自动选择</span>
-  <h1>虎牙直播<span class="accent">解析</span></h1>
-  <p class="sub">输入虎牙直播房间号，生成 M3U 订阅地址，填进电视或手机播放器就能看直播。每次点开频道都会实时生成最新直播地址，订阅不会过期。</p>
+  <h1>直播<span class="accent">解析</span></h1>
+  <p class="sub">支持虎牙、斗鱼、抖音。输入直播房间号，生成 M3U 订阅地址，填进电视或手机播放器就能看直播。每次点开频道都会实时生成最新直播地址，订阅不会过期。</p>
 
   <div class="card">
-    <label for="room">虎牙房间号</label>
+    <div class="row" style="margin-bottom:14px">
+      <button type="button" class="plat" data-p="huya">虎牙</button>
+      <button type="button" class="plat ghost" data-p="douyu">斗鱼</button>
+      <button type="button" class="plat ghost" data-p="douyin">抖音</button>
+    </div>
+    <label for="room" id="roomlabel">虎牙房间号</label>
     <div class="row">
       <input id="room" inputmode="numeric" placeholder="例如 30287258" autocomplete="off">
       <button id="gen" type="button">生成 M3U 订阅</button>
