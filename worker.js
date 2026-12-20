@@ -404,17 +404,21 @@ function douyuSign(code, rid, did, tt){
   for(let i=0;i<initN;i++) v[i]^=initX;
   const teaAt=seg.indexOf('for(var I=0;');
   const opsPart=seg.slice(seg.indexOf('}', seg.indexOf('v[O]^='))+1, teaAt);
-  const opRe=/v\[(\d+)\](\+=|-=|\^=)lk\[(\d+)\];|v\[(\d+)\]=\(v\[\d+\](<<|>>>)(\(lk\[(\d+)\]%16\)|\(32-\(lk\[\d+\]%16\)\))\)\|\(v\[\d+\](<<|>>>)(\(lk\[\d+\]%16\)|\(32-\(lk\[(\d+)\]%16\)\))\);/g;
-  let m, opCount=0;
-  while((m=opRe.exec(opsPart))){
-    opCount++;
-    if(m[2]){ const i=+m[1], val=lk[+m[3]]|0;
+  const opStmts=opsPart.split(';').map(s=>s.trim()).filter(Boolean);
+  let opCount=0;
+  for(const st of opStmts){
+    let m=st.match(/^v\[(\d+)\](\+=|-=|\^=)lk\[(\d+)\]$/);
+    if(m){ opCount++; const i=+m[1], val=lk[+m[3]]|0;
       if(m[2]==='+=') v[i]=(v[i]+val)|0; else if(m[2]==='-=') v[i]=(v[i]-val)|0; else v[i]^=val;
-    } else {
-      const i=+m[4]; const li=Number(m[7]!==undefined?m[7]:m[11]); const r=((lk[li]|0)%16+16)%16;
-      if(m[5]==='<<') v[i]=((v[i]<<r)|(v[i]>>>(32-r)))|0;
-      else v[i]=((v[i]>>>r)|(v[i]<<(32-r)))|0;
+      continue;
     }
+    m=st.match(/^v\[(\d+)\]=\(v\[\d+\](<<|>>>)\(lk\[(\d+)\]%16\)\)\|\(v\[\d+\](?:<<|>>>)\(32-\(lk\[\d+\]%16\)\)\)$/);
+    if(m){ opCount++; const i=+m[1]; const r=(((lk[+m[3]]|0)%16)+16)%16;
+      if(m[2]==='<<') v[i]=((v[i]<<r)|(v[i]>>>(32-r)))|0;
+      else v[i]=((v[i]>>>r)|(v[i]<<(32-r)))|0;
+      continue;
+    }
+    throw new Error('douyu op unmatched: '+st.slice(0,120));
   }
   const tea=seg.slice(teaAt);
   const tm=tea.match(/v0=v\[I\]\^k2\[(\d+)\],v1=v\[I\+1\]\^k2\[(\d+)\]/);
