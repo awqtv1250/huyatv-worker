@@ -261,22 +261,22 @@ function homepage(url) {
 <div class="wrap">
   <span class="badge">实时解析 · 禁用缓存 · 多线路自动选择</span>
   <h1>虎牙直播<span class="accent">解析</span></h1>
-  <p class="sub">输入虎牙直播房间号，生成一条固定链接，填进电视或手机播放器就能看。每次播放都会实时生成最新直播地址，链接不会过期。</p>
+  <p class="sub">输入虎牙直播房间号，生成 M3U 订阅地址，填进电视或手机播放器就能看直播。每次点开频道都会实时生成最新直播地址，订阅不会过期。</p>
 
   <div class="card">
     <label for="room">虎牙房间号</label>
     <div class="row">
       <input id="room" inputmode="numeric" placeholder="例如 30287258" autocomplete="off">
-      <button id="gen" type="button">生成播放链接</button>
+      <button id="gen" type="button">生成 M3U 订阅</button>
     </div>
     <div class="result" id="result">
-      <label>播放链接（填进播放器自定义频道）</label>
-      <div class="linkbox" id="link"></div>
-      <label>M3U 订阅（填进播放器订阅地址，单频道）</label>
+      <label>M3U 订阅地址（填进电视/手机播放器的订阅里）</label>
       <div class="linkbox" id="m3usingle"></div>
+      <label>单频道播放链接（备用）</label>
+      <div class="linkbox" id="link"></div>
       <div class="row">
-        <button id="copy" type="button">复制播放链接</button>
-        <button id="copysingle" type="button" class="ghost">复制 M3U 订阅</button>
+        <button id="copysingle" type="button">复制 M3U 订阅</button>
+        <button id="copy" type="button" class="ghost">复制播放链接</button>
         <button id="open" type="button" class="ghost">直接打开测试</button>
       </div>
     </div>
