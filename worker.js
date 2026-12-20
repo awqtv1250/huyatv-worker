@@ -577,6 +577,20 @@ async function fetchDouyinOnce(webRid) {
     if (!setCookies.length && home.headers.get("set-cookie")) setCookies = [home.headers.get("set-cookie")];
     cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
     globalThis.__dyDebug = "home=" + home.status + " cookies=" + setCookies.map((c) => c.split("=")[0]).join(",");
+    if (!cookie.includes("ttwid=")) {
+      // 首页没发 ttwid 时，走字节 ttwid 注册接口自己申请
+      const reg = await fetch("https://ttwid.bytedance.com/ttwid/union/register/", {
+        method: "POST",
+        headers: { ...DOUYIN_HEADERS, "Content-Type": "application/json" },
+        body: JSON.stringify({ region: "cn", aid: 1768, needFid: false, service: "www.ixigua.com", migrate_info: { ticket: "", source: "node" }, cbUrlProtocol: "https", union: true }),
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+      let regCookies = reg.headers.getSetCookie ? reg.headers.getSetCookie() : [];
+      if (!regCookies.length && reg.headers.get("set-cookie")) regCookies = [reg.headers.get("set-cookie")];
+      const regCookie = regCookies.map((c) => c.split(";")[0]).join("; ");
+      globalThis.__dyDebug += " reg=" + reg.status + " regCookies=" + regCookies.map((c) => c.split("=")[0]).join(",");
+      if (regCookie) cookie = cookie ? cookie + "; " + regCookie : regCookie;
+    }
   } catch (e) {}
   const params = new URLSearchParams({
     aid: "6383", app_name: "douyin_web", live_id: "1", device_platform: "web",
