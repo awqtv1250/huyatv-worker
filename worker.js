@@ -270,9 +270,13 @@ function homepage(url) {
       <button id="gen" type="button">生成播放链接</button>
     </div>
     <div class="result" id="result">
+      <label>播放链接（填进播放器自定义频道）</label>
       <div class="linkbox" id="link"></div>
+      <label>M3U 订阅（填进播放器订阅地址，单频道）</label>
+      <div class="linkbox" id="m3usingle"></div>
       <div class="row">
-        <button id="copy" type="button">复制链接</button>
+        <button id="copy" type="button">复制播放链接</button>
+        <button id="copysingle" type="button" class="ghost">复制 M3U 订阅</button>
         <button id="open" type="button" class="ghost">直接打开测试</button>
       </div>
     </div>
@@ -306,6 +310,7 @@ function homepage(url) {
     if (!/^\\d{1,12}$/.test(id)) { alert('请输入纯数字房间号'); room.focus(); return ''; }
     var u = location.origin + '/?id=' + id;
     link.textContent = u;
+    document.getElementById('m3usingle').textContent = location.origin + '/m3u?ids=' + id;
     result.classList.add('show');
     return u;
   }
@@ -327,6 +332,12 @@ function homepage(url) {
     if (navigator.clipboard) navigator.clipboard.writeText(m3u).then(function () { alert('已复制'); });
   };
   document.getElementById('openm3u').onclick = function () { window.open(m3u, '_blank'); };
+  document.getElementById('copysingle').onclick = function () {
+    var id = room.value.trim();
+    if (!/^\d{1,12}$/.test(id)) { alert('请输入纯数字房间号'); return; }
+    var u = location.origin + '/m3u?ids=' + id;
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { alert('已复制'); });
+  };
   document.getElementById('open').onclick = function () {
     var u = build(); if (u) window.open(u, '_blank');
   };
