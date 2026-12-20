@@ -568,11 +568,13 @@ async function fetchDouyinOnce(webRid) {
   let cookie = "";
   try {
     const home = await fetch("https://live.douyin.com/", {
-      headers: DOUYIN_HEADERS, redirect: "manual",
+      headers: DOUYIN_HEADERS,
       cf: { cacheTtl: 0, cacheEverything: false },
     });
-    const setCookies = home.headers.getSetCookie ? home.headers.getSetCookie() : [];
+    let setCookies = home.headers.getSetCookie ? home.headers.getSetCookie() : [];
+    if (!setCookies.length && home.headers.get("set-cookie")) setCookies = [home.headers.get("set-cookie")];
     cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
+    globalThis.__dyDebug = "home=" + home.status + " cookies=" + setCookies.map((c) => c.split("=")[0]).join(",");
   } catch (e) {}
   const params = new URLSearchParams({
     aid: "6383", app_name: "douyin_web", live_id: "1", device_platform: "web",
@@ -610,7 +612,7 @@ async function fetchDouyin(webRid) {
       if (r) return r;
     } catch (e) {}
   }
-  throw new Error("抖音接口空响应（可能被风控拦截）");
+  throw new Error("抖音接口空响应（可能被风控拦截） " + (globalThis.__dyDebug || ""));
 }
 
 async function douyinPlay(url, id) {
