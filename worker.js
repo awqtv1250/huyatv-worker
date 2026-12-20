@@ -33,6 +33,8 @@ export default {
 
     const douyuMatch = path.match(/^\/douyu\/(\d{1,12})$/);
     if (douyuMatch) return douyuPlay(url, douyuMatch[1]);
+    const douyinShareMatch = path.match(/^\/douyin\/share\/([A-Za-z0-9]+)\.m3u8$/);
+    if (douyinShareMatch) return douyinSharePlay(url, douyinShareMatch[1]);
     const douyinMatch = path.match(/^\/douyin\/(\d{1,15})\.m3u8$/);
     if (douyinMatch) return douyinPlay(url, douyinMatch[1]);
     if (path === "/api/douyu" || path === "/api/douyin") {
@@ -113,6 +115,11 @@ async function playlist(url) {
       try { const r = await fetchDouyuInfo(id); if (r && r.nick) name = r.nick; } catch (e) {}
       return { id, name, group: "斗鱼直播", logo: "", platform };
     }));
+  } else if (platform === "douyin" && url.searchParams.get("share")) {
+    const code = url.searchParams.get("share").replace(/[^A-Za-z0-9]/g, "");
+    let name = "抖音直播";
+    try { const r = await fetchDouyinShare(code); if (r && r.nick) name = r.nick; } catch (e) {}
+    list = [{ id: code, name, group: "抖音直播", logo: "", platform: "douyin-share" }];
   } else if (idsParam && platform === "douyin") {
     const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,15}$/.test(s)).slice(0, 100);
     list = await Promise.all(ids.map(async (id) => {
@@ -136,6 +143,8 @@ async function playlist(url) {
     out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
     if (c.platform === "douyu") {
       out += `${url.origin}/douyu/${c.id}\n`;
+    } else if (c.platform === "douyin-share") {
+      out += `${url.origin}/douyin/share/${c.id}.m3u8\n`;
     } else if (c.platform === "douyin") {
       out += `${url.origin}/douyin/${c.id}.m3u8\n`;
     } else if (url.searchParams.get("mode") === "proxy") {
@@ -631,6 +640,66 @@ async function fetchDouyin(webRid) {
   throw new Error("抖音接口空响应（可能被风控拦截） " + (globalThis.__dyDebug || ""));
 }
 
+
+async function fetchDouyinShare(code) {
+  const resp = await fetch(`https://v.douyin.com/${code}/`, {
+    headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15" },
+    redirect: "manual",
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  const loc = resp.headers.get("location") || "";
+  const m = loc.match(/reflow\/(\d+)/);
+  if (!m) throw new Error("分享链接解析失败");
+  const roomId = m[1];
+  const info = await fetch(`https://webcast.amemv.com/webcast/room/reflow/info/?room_id=${roomId}&type_id=0&live_id=1&app_id=1128`, {
+    headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15" },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  const j = await info.json();
+  const room = j.data && j.data.room;
+  if (!room) return null;
+  const su = room.stream_url || {};
+  const hlsMap = su.hls_pull_url_map || {};
+  const flvMap = su.flv_pull_url || {};
+  return {
+    live: String(room.status) === "2",
+    nick: (j.data.user && j.data.user.nickname) || "",
+    title: room.title || "",
+    hls: hlsMap.FULL_HD1 || hlsMap.HD1 || su.hls_pull_url || "",
+    flv: flvMap.FULL_HD1 || flvMap.HD1 || "",
+  };
+}
+
+async function douyinSharePlay(url, code) {
+  let r;
+  try { r = await fetchDouyinShare(code); }
+  catch (e) { return text("抖音分享链接解析失败：" + e.message, 502); }
+  if (!r) return text("房间不存在或接口无数据", 404);
+  if (!r.live || (!r.hls && !r.flv)) return text(`主播「${r.nick || code}」当前未开播`, 404);
+  const hlsUrl = r.hls.startsWith("http://") ? "https://" + r.hls.slice(7) : r.hls;
+  try {
+    const resp = await fetch(hlsUrl, {
+      headers: { ...DOUYIN_HEADERS, Referer: "https://live.douyin.com/" },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    if (resp.ok) {
+      const body = await resp.text();
+      if (body.includes("#EXTM3U")) {
+        const rewritten = body.split("\n").map((line) => {
+          const t = line.trim();
+          if (!t || t.startsWith("#")) return line;
+          return new URL(t, hlsUrl).toString();
+        }).join("\n");
+        return new Response(rewritten, {
+          status: 200,
+          headers: { "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+    }
+  } catch (e) {}
+  return new Response(null, { status: 302, headers: { Location: hlsUrl, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+}
+
 async function douyinPlay(url, id) {
   let r;
   try { r = await fetchDouyin(id); }
@@ -810,7 +879,17 @@ function homepage(url) {
       : location.origin + '/m3u?platform=' + platform + '&ids=' + id;
   }
   function build() {
-    var id = room.value.trim();
+    var raw = room.value.trim();
+    var shareMatch = raw.match(/v\.douyin\.com\/([A-Za-z0-9]+)/);
+    if (platform === 'douyin' && shareMatch) {
+      var code = shareMatch[1];
+      var su = location.origin + '/douyin/share/' + code + '.m3u8';
+      link.textContent = su;
+      document.getElementById('m3usingle').textContent = location.origin + '/m3u?platform=douyin&share=' + code;
+      result.classList.add('show');
+      return su;
+    }
+    var id = raw;
     if (!/^\\d{1,15}$/.test(id)) { alert('请输入纯数字房间号'); room.focus(); return ''; }
     var u = platform === 'huya' ? location.origin + '/hls/' + id + '.m3u8?cdn=hs&seg=direct'
       : platform === 'douyu' ? location.origin + '/douyu/' + id
