@@ -394,7 +394,9 @@ function douyuSign(code, rid, did, tt){
   if(ubStart<0) throw new Error('ub not found');
   const seg=code.slice(ubStart, code.indexOf('return eval(strc)', ubStart));
   const rk=parseArray(seg,'rk'), k2=parseArray(seg,'k2'), lk=parseArray(seg,'lk'), k=parseArray(seg,'k');
-  const vname=seg.match(/var v\s*=\s*([A-Za-z0-9_$]+)\.slice\(0\)/)[1];
+  const vm2=seg.match(/var v\s*=\s*([A-Za-z0-9_$]+)\.slice\(0\)/) || seg.match(/([A-Za-z0-9_$]+)\.slice\(0\)/);
+  if(!vm2) throw new Error('douyu sign parse fail len='+code.length+' seg='+seg.slice(0,120).replace(/\s+/g,' '));
+  const vname=vm2[1];
   const v=parseArray(code, vname).map(x=>x|0);
   const init=seg.match(/for\(var O=0;O<(\d+);O\+\+\)\{v\[O\]\^=(0x[0-9a-fA-F]+|\d+);\}/);
   const initN=Number(init[1]), initX=Number(init[2])|0;
