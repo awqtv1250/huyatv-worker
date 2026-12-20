@@ -29,6 +29,16 @@ export default {
       return playlist(url);
     }
 
+    const douyuMatch = path.match(/^\/douyu\/(\d{1,12})$/);
+    if (douyuMatch) return douyuPlay(url, douyuMatch[1]);
+    const douyinMatch = path.match(/^\/douyin\/(\d{1,15})\.m3u8$/);
+    if (douyinMatch) return douyinPlay(url, douyinMatch[1]);
+    if (path === "/api/douyu" || path === "/api/douyin") {
+      const pid = url.searchParams.get("id") || "";
+      if (!/^\d{1,15}$/.test(pid)) return text("房间号格式不对，应为纯数字", 400);
+      return path === "/api/douyu" ? douyuApi(pid) : douyinApi(pid);
+    }
+
     // /123456 形式也认作房间号
     let id = url.searchParams.get("id") || "";
     if (!id && /^\/\d+$/.test(path)) id = path.slice(1);
@@ -92,8 +102,23 @@ async function playlist(url) {
   const ratio = url.searchParams.get("ratio") || "";
   const ratioParam = /^\d+$/.test(ratio) ? "&ratio=" + ratio : "";
   const idsParam = url.searchParams.get("ids") || "";
+  const platform = (url.searchParams.get("platform") || "huya").toLowerCase();
   let list;
-  if (idsParam) {
+  if (idsParam && platform === "douyu") {
+    const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,12}$/.test(s)).slice(0, 100);
+    list = await Promise.all(ids.map(async (id) => {
+      let name = "斗鱼 " + id;
+      try { const r = await fetchDouyuInfo(id); if (r && r.nick) name = r.nick; } catch (e) {}
+      return { id, name, group: "斗鱼直播", logo: "", platform };
+    }));
+  } else if (idsParam && platform === "douyin") {
+    const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,15}$/.test(s)).slice(0, 100);
+    list = await Promise.all(ids.map(async (id) => {
+      let name = "抖音 " + id;
+      try { const r = await fetchDouyin(id); if (r && r.nick) name = r.nick; } catch (e) {}
+      return { id, name, group: "抖音直播", logo: "", platform };
+    }));
+  } else if (idsParam) {
     const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,12}$/.test(s)).slice(0, 100);
     list = await Promise.all(ids.map(async (id) => {
       let name = "虎牙 " + id;
@@ -107,7 +132,11 @@ async function playlist(url) {
   let out = "#EXTM3U\n";
   for (const c of list) {
     out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
-    if (url.searchParams.get("mode") === "proxy") {
+    if (c.platform === "douyu") {
+      out += `${url.origin}/douyu/${c.id}\n`;
+    } else if (c.platform === "douyin") {
+      out += `${url.origin}/douyin/${c.id}.m3u8\n`;
+    } else if (url.searchParams.get("mode") === "proxy") {
       const seg = url.searchParams.get("seg") === "direct" ? "&seg=direct" : "";
       out += `${url.origin}/hls/${c.id}.m3u8?cdn=${cdn || "hs"}${ratioParam}${seg}\n`;
     } else if (url.searchParams.get("mode") === "flvproxy") {
@@ -323,6 +352,287 @@ function json(obj) {
       "Access-Control-Allow-Origin": "*",
     },
   });
+}
+
+// Douyu sign without eval: replay outer decryptor ops, parse inner algorithm.
+function md5hex(input) {
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++) K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);
+  const bytes=new TextEncoder().encode(input);
+  const origLen=bytes.length;
+  const paddedLen=Math.ceil((origLen+9)/64)*64;
+  const buf=new Uint8Array(paddedLen); buf.set(bytes); buf[origLen]=0x80;
+  const dv=new DataView(buf.buffer);
+  dv.setUint32(paddedLen-8, (origLen*8)>>>0, true);
+  dv.setUint32(paddedLen-4, Math.floor(origLen/536870912), true);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const rot=(x,c)=>(x<<c)|(x>>>(32-c));
+  for(let off=0;off<paddedLen;off+=64){
+    const M=[]; for(let i=0;i<16;i++) M[i]=dv.getUint32(off+i*4,true);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){F=(B&C)|(~B&D);g=i;}
+      else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}
+      else if(i<48){F=B^C^D;g=(3*i+5)%16;}
+      else{F=C^(B|~D);g=(7*i)%16;}
+      const tmp=D; D=C; C=B;
+      B=(B+rot((A+F+K[i]+M[g])|0,S[i]))|0;
+      A=tmp;
+    }
+    a0=(a0+A)|0;b0=(b0+B)|0;c0=(c0+C)|0;d0=(d0+D)|0;
+  }
+  return [a0,b0,c0,d0].map(x=>{let s='';for(let i=0;i<4;i++)s+=((x>>>(i*8))&0xff).toString(16).padStart(2,'0');return s;}).join('');
+}
+function parseArray(code, name){
+  const m=code.match(new RegExp('var '+name+'=\\[([^\\]]*)\\]'));
+  if(!m) return null;
+  return m[1].split(',').filter(s=>s.trim()!=='').map(s=>Number(s.trim()));
+}
+function douyuSign(code, rid, did, tt){
+  const ubStart=code.indexOf('function ub98484234');
+  if(ubStart<0) throw new Error('ub not found');
+  const seg=code.slice(ubStart, code.indexOf('return eval(strc)', ubStart));
+  const rk=parseArray(seg,'rk'), k2=parseArray(seg,'k2'), lk=parseArray(seg,'lk'), k=parseArray(seg,'k');
+  const vname=seg.match(/var v\s*=\s*([A-Za-z0-9_$]+)\.slice\(0\)/)[1];
+  const v=parseArray(code, vname).map(x=>x|0);
+  const init=seg.match(/for\(var O=0;O<(\d+);O\+\+\)\{v\[O\]\^=(0x[0-9a-fA-F]+|\d+);\}/);
+  const initN=Number(init[1]), initX=Number(init[2])|0;
+  for(let i=0;i<initN;i++) v[i]^=initX;
+  const teaAt=seg.indexOf('for(var I=0;');
+  const opsPart=seg.slice(seg.indexOf('}', seg.indexOf('v[O]^='))+1, teaAt);
+  const opRe=/v\[(\d+)\](\+=|-=|\^=)lk\[(\d+)\];|v\[(\d+)\]=\(v\[\d+\](<<|>>>)(\(lk\[(\d+)\]%16\)|\(32-\(lk\[\d+\]%16\)\))\)\|\(v\[\d+\](<<|>>>)(\(lk\[\d+\]%16\)|\(32-\(lk\[(\d+)\]%16\)\))\);/g;
+  let m, opCount=0;
+  while((m=opRe.exec(opsPart))){
+    opCount++;
+    if(m[2]){ const i=+m[1], val=lk[+m[3]]|0;
+      if(m[2]==='+=') v[i]=(v[i]+val)|0; else if(m[2]==='-=') v[i]=(v[i]-val)|0; else v[i]^=val;
+    } else {
+      const i=+m[4]; const li=Number(m[7]!==undefined?m[7]:m[11]); const r=((lk[li]|0)%16+16)%16;
+      if(m[5]==='<<') v[i]=((v[i]<<r)|(v[i]>>>(32-r)))|0;
+      else v[i]=((v[i]>>>r)|(v[i]<<(32-r)))|0;
+    }
+  }
+  const tea=seg.slice(teaAt);
+  const tm=tea.match(/v0=v\[I\]\^k2\[(\d+)\],v1=v\[I\+1\]\^k2\[(\d+)\]/);
+  const tm2=tea.match(/v\[I\]=v0\^k2\[(\d+)\];v\[I\+1\]=v1\^k2\[(\d+)\]/);
+  const d=0x9E3779B9|0;
+  for(let I=0;I<v.length;I+=2){
+    let v0=v[I]^(k2[+tm[1]]|0), v1=v[I+1]^(k2[+tm[2]]|0);
+    let sum=(d*rk[I/2])|0;
+    for(let i=0;i<rk[I/2];i++){
+      v1=(v1-(((((v0<<4)^(v0>>>5))+v0)|0)^(sum+(k[(sum>>>11)&3]|0))))|0;
+      sum=(sum-d)|0;
+      v0=(v0-(((((v1<<4)^(v1>>>5))+v1)|0)^(sum+(k[sum&3]|0))))|0;
+    }
+    v[I]=v0^(k2[+tm2[1]]|0); v[I+1]=v1^(k2[+tm2[2]]|0);
+  }
+  for(let O=v.length-1;O>0;O--) v[O]^=v[O-1];
+  const fin=tea.match(/v\[(\d+)\]\^=(0x[0-9a-fA-F]+|\d+);var strc/);
+  if(fin) v[+fin[1]]^=Number(fin[2])|0;
+  let strc='';
+  for(const x of v) strc+=String.fromCharCode(x&0xff,(x>>>8)&0xff,(x>>>16)&0xff,(x>>>24)&0xff);
+  // inner algorithm
+  const ver=strc.match(/"(\d{12})"/)[1];
+  const ik2=parseArray(strc,'k2');
+  const rb=md5hex(String(rid)+did+tt+ver);
+  const re=[];
+  for(let i=0;i<rb.length/8;i++) re[i]=(parseInt(rb.substr(i*8,2),16)&0xff)|((parseInt(rb.substr(i*8+2,2),16)<<8)&0xff00)|((parseInt(rb.substr(i*8+4,2),16)<<24)>>>8)|(parseInt(rb.substr(i*8+6,2),16)<<24);
+  for(let I=0;I<2;I++){
+    let v0=re[I*2],v1=re[I*2+1],sum=0; const delta=0x9e3779b9|0;
+    for(let i=0;i<32;i++){
+      sum=(sum+delta)|0;
+      v0=(v0+(((v1<<4)+(ik2[0]|0))^(v1+sum)^((v1>>>5)+(ik2[1]|0))))|0;
+      v1=(v1+(((v0<<4)+(ik2[2]|0))^(v0+sum)^((v0>>>5)+(ik2[3]|0))))|0;
+    }
+    re[I*2]=v0; re[I*2+1]=v1;
+  }
+  const opsAt=strc.indexOf('re[0]');
+  const opsEnd=strc.indexOf('{var hc=');
+  const innerOps=strc.slice(opsAt, opsEnd);
+  const iopRe=/re\[(\d+)\](\+=|-=|\^=)k2\[(\d+)\];|re\[(\d+)\]=\(re\[\d+\](>>>|<<)\(k2\[(\d+)\]%16\)\)/g;
+  let im, iCount=0;
+  while((im=iopRe.exec(innerOps))){
+    iCount++;
+    if(im[2]){ const i=+im[1], val=ik2[+im[3]]|0;
+      if(im[2]==='+=') re[i]=(re[i]+val)|0; else if(im[2]==='-=') re[i]=(re[i]-val)|0; else re[i]^=val;
+    } else {
+      const i=+im[4]; const r=(((ik2[+im[6]]|0)%16)+16)%16;
+      if(im[5]==='>>>') re[i]=((re[i]>>>r)|(re[i]<<(32-r)))|0;
+      else re[i]=((re[i]<<r)|(re[i]>>>(32-r)))|0;
+    }
+  }
+  const hc='0123456789abcdef';
+  const sign=re.map(x=>{let s='';for(let j=0;j<4;j++)s+=hc[(x>>(j*8+4))&15]+hc[(x>>(j*8))&15];return s;}).join('');
+  return {v:ver, sign};
+}
+
+const DOUYU_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  "Accept-Language": "zh-CN,zh;q=0.9",
+};
+
+async function fetchDouyuInfo(id) {
+  const resp = await fetch(`https://www.douyu.com/betard/${id}`, {
+    headers: { ...DOUYU_HEADERS, Referer: `https://www.douyu.com/${id}` },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!resp.ok) return null;
+  const j = await resp.json();
+  const r = j.room || {};
+  return {
+    live: String(r.status) === "1" && r.show_status === 1,
+    nick: r.nickname || r.owner_name || "",
+    title: r.room_name || "",
+  };
+}
+
+async function fetchDouyu(id, rate) {
+  const info = await fetchDouyuInfo(id);
+  if (!info) return null;
+  if (!info.live) return { ...info, playUrl: "" };
+  const encResp = await fetch(`https://www.douyu.com/swf_api/homeH5Enc?rids=${id}`, {
+    headers: { ...DOUYU_HEADERS, Referer: `https://www.douyu.com/${id}` },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!encResp.ok) throw new Error("enc " + encResp.status);
+  const enc = await encResp.json();
+  const code = enc.data && enc.data["room" + id];
+  if (!code) throw new Error("enc empty");
+  const did = crypto.randomUUID().replace(/-/g, "");
+  const tt = Math.floor(Date.now() / 1000);
+  const { v, sign } = douyuSign(code, id, did, tt);
+  const body = new URLSearchParams({
+    v, did, tt: String(tt), sign, cdn: "", rate: String(rate ?? 0),
+    ver: "Douyu_223061205", rmt: "0", est: "0", hevc: "0", fa: "0", ive: "0",
+  });
+  const resp = await fetch(`https://www.douyu.com/lapi/live/getH5Play/${id}`, {
+    method: "POST",
+    headers: {
+      ...DOUYU_HEADERS,
+      Referer: `https://www.douyu.com/${id}`,
+      Origin: "https://www.douyu.com",
+      "X-Requested-With": "XMLHttpRequest",
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: `acf_did=${did}; dy_did=${did}`,
+    },
+    body: body.toString(),
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!resp.ok) throw new Error("play " + resp.status);
+  const j = await resp.json();
+  if (j.error !== 0 || !j.data || !j.data.rtmp_live) throw new Error("play error " + j.error + " " + (j.msg || ""));
+  return { ...info, playUrl: `${j.data.rtmp_url}/${j.data.rtmp_live}`, multirates: j.data.multirates || [] };
+}
+
+async function douyuPlay(url, id) {
+  const rate = url.searchParams.get("rate");
+  let r;
+  try { r = await fetchDouyu(id, rate === null ? 0 : Number(rate)); }
+  catch (e) { return text("斗鱼解析失败：" + e.message, 502); }
+  if (!r) return text("房间不存在或接口无数据", 404);
+  if (!r.live || !r.playUrl) return text(`主播「${r.nick || id}」当前未开播`, 404);
+  return new Response(null, {
+    status: 302,
+    headers: { Location: r.playUrl, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+  });
+}
+
+async function douyuApi(id) {
+  try {
+    const r = await fetchDouyu(id, 0);
+    if (!r) return json({ id, live: false, error: "not found" });
+    return json({ id, platform: "douyu", live: r.live, nick: r.nick, title: r.title, multirates: r.multirates || [], play: `/douyu/${id}` });
+  } catch (e) {
+    return json({ id, platform: "douyu", live: false, error: e.message });
+  }
+}
+
+const DOUYIN_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  "Accept-Language": "zh-CN,zh;q=0.9",
+};
+
+async function fetchDouyin(webRid) {
+  let cookie = "";
+  try {
+    const home = await fetch("https://live.douyin.com/", {
+      headers: DOUYIN_HEADERS, redirect: "manual",
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    const setCookies = home.headers.getSetCookie ? home.headers.getSetCookie() : [];
+    cookie = setCookies.map((c) => c.split(";")[0]).join("; ");
+  } catch (e) {}
+  const params = new URLSearchParams({
+    aid: "6383", app_name: "douyin_web", live_id: "1", device_platform: "web",
+    language: "zh-CN", enter_from: "web_live", cookie_enabled: "true",
+    screen_width: "1920", screen_height: "1080", browser_language: "zh-CN",
+    browser_platform: "Win32", browser_name: "Chrome", browser_version: "120.0.0.0",
+    web_rid: webRid,
+  });
+  const resp = await fetch(`https://live.douyin.com/webcast/room/web/enter/?${params}`, {
+    headers: { ...DOUYIN_HEADERS, Referer: `https://live.douyin.com/${webRid}`, ...(cookie ? { Cookie: cookie } : {}) },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  const bodyText = await resp.text();
+  if (!bodyText) throw new Error("抖音接口空响应（可能被风控拦截）");
+  const j = JSON.parse(bodyText);
+  const room = j.data && j.data.data && j.data.data[0];
+  if (!room) return null;
+  const su = room.stream_url || {};
+  const hlsMap = su.hls_pull_url_map || {};
+  const flvMap = su.flv_pull_url || {};
+  return {
+    live: String(room.status) === "2",
+    nick: (room.owner && room.owner.nickname) || "",
+    title: room.title || "",
+    hls: hlsMap.FULL_HD1 || hlsMap.HD1 || su.hls_pull_url || "",
+    flv: flvMap.FULL_HD1 || flvMap.HD1 || "",
+  };
+}
+
+async function douyinPlay(url, id) {
+  let r;
+  try { r = await fetchDouyin(id); }
+  catch (e) { return text("抖音解析失败：" + e.message, 502); }
+  if (!r) return text("房间不存在或接口无数据", 404);
+  if (!r.live || (!r.hls && !r.flv)) return text(`主播「${r.nick || id}」当前未开播`, 404);
+  if (url.searchParams.get("type") === "flv" && r.flv) {
+    return new Response(null, { status: 302, headers: { Location: r.flv, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+  }
+  // HLS 只中转列表、分片直连（同虎牙 seg=direct 模式）
+  const hlsUrl = r.hls.startsWith("http://") ? "https://" + r.hls.slice(7) : r.hls;
+  try {
+    const resp = await fetch(hlsUrl, {
+      headers: { ...DOUYIN_HEADERS, Referer: "https://live.douyin.com/" },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    if (resp.ok) {
+      const body = await resp.text();
+      if (body.includes("#EXTM3U")) {
+        const rewritten = body.split("\n").map((line) => {
+          const t = line.trim();
+          if (!t || t.startsWith("#")) return line;
+          return new URL(t, hlsUrl).toString();
+        }).join("\n");
+        return new Response(rewritten, {
+          status: 200,
+          headers: { "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+    }
+  } catch (e) {}
+  return new Response(null, { status: 302, headers: { Location: hlsUrl, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+}
+
+async function douyinApi(id) {
+  try {
+    const r = await fetchDouyin(id);
+    if (!r) return json({ id, platform: "douyin", live: false, error: "not found" });
+    return json({ id, platform: "douyin", live: r.live, nick: r.nick, title: r.title, hasHls: !!r.hls, hasFlv: !!r.flv, play: `/douyin/${id}.m3u8` });
+  } catch (e) {
+    return json({ id, platform: "douyin", live: false, error: e.message });
+  }
 }
 
 function homepage(url) {
