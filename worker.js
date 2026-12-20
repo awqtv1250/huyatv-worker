@@ -110,7 +110,8 @@ async function playlist(url) {
     if (url.searchParams.get("mode") === "proxy") {
       const seg = url.searchParams.get("seg") === "direct" ? "&seg=direct" : "";
       out += `${url.origin}/hls/${c.id}.m3u8?cdn=${cdn || "hs"}${ratioParam}${seg}\n`;
-    } else if (url.searchParams.get("mode") === "flvproxy") {
+    } else if (url.searchParams.get("mode") === "flvproxy" || (!type && !cdn && !ratio)) {
+      // 默认 FLV 中转：用户实测不卡、不断播（2026-12-20）
       out += `${url.origin}/flv/${c.id}?cdn=${cdn || "hs"}${ratioParam}\n`;
     } else {
       out += `${url.origin}/?id=${c.id}${type}${cdnParam}${ratioParam}\n`;
