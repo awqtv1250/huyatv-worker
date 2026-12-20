@@ -81,6 +81,10 @@ export default {
 
 async function playlist(url) {
   const type = (url.searchParams.get("type") || "").toLowerCase() === "hls" ? "&type=hls" : "";
+  const cdn = (url.searchParams.get("cdn") || "").toLowerCase();
+  const cdnParam = ["al", "tx", "hs"].includes(cdn) ? "&cdn=" + cdn : "";
+  const ratio = url.searchParams.get("ratio") || "";
+  const ratioParam = /^\d+$/.test(ratio) ? "&ratio=" + ratio : "";
   const idsParam = url.searchParams.get("ids") || "";
   let list;
   if (idsParam) {
@@ -97,7 +101,7 @@ async function playlist(url) {
   let out = "#EXTM3U\n";
   for (const c of list) {
     out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
-    out += `${url.origin}/?id=${c.id}${type}\n`;
+    out += `${url.origin}/?id=${c.id}${type}${cdnParam}${ratioParam}\n`;
   }
   return new Response(out, {
     status: 200,
