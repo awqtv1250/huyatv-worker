@@ -19,6 +19,8 @@ export default {
       return text("ok", 200);
     }
 
+    const flvMatch = path.match(/^\/flv\/(\d{1,12})$/);
+    if (flvMatch) return flvProxy(url, flvMatch[1]);
     const hlsMatch = path.match(/^\/hls\/(\d{1,12})\.m3u8$/);
     if (hlsMatch) return hlsProxy(url, hlsMatch[1]);
     if (path === "/seg") return segProxy(url);
@@ -106,7 +108,10 @@ async function playlist(url) {
   for (const c of list) {
     out += `#EXTINF:-1 tvg-id="${c.id}" tvg-logo="${esc(c.logo)}" group-title="${esc(c.group)}",${c.name}\n`;
     if (url.searchParams.get("mode") === "proxy") {
-      out += `${url.origin}/hls/${c.id}.m3u8?cdn=${cdn || "hs"}${ratioParam}\n`;
+      const seg = url.searchParams.get("seg") === "direct" ? "&seg=direct" : "";
+      out += `${url.origin}/hls/${c.id}.m3u8?cdn=${cdn || "hs"}${ratioParam}${seg}\n`;
+    } else if (url.searchParams.get("mode") === "flvproxy") {
+      out += `${url.origin}/flv/${c.id}?cdn=${cdn || "hs"}${ratioParam}\n`;
     } else {
       out += `${url.origin}/?id=${c.id}${type}${cdnParam}${ratioParam}\n`;
     }
@@ -165,12 +170,40 @@ async function hlsProxy(url, id) {
   const resp = await fetch(streamUrl, { headers: UPSTREAM_HEADERS, cf: { cacheTtl: 0, cacheEverything: false } });
   if (!resp.ok) return text("上游播放列表请求失败 " + resp.status, 502);
   const body = await resp.text();
-  const rewritten = rewritePlaylist(body, streamUrl, url.origin);
+  const rewritten = url.searchParams.get("seg") === "direct"
+    ? body.split("\n").map((line) => {
+        const t = line.trim();
+        if (!t || t.startsWith("#")) return line;
+        return new URL(t, streamUrl).toString();
+      }).join("\n")
+    : rewritePlaylist(body, streamUrl, url.origin);
   const debug = url.searchParams.get("debug") === "1";
   return new Response(rewritten, {
     status: 200,
     headers: {
       "Content-Type": debug ? "text/plain; charset=utf-8" : "application/vnd.apple.mpegurl; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
+
+async function flvProxy(url, id) {
+  const cdnWanted = (url.searchParams.get("cdn") || "hs").toUpperCase();
+  const ratio = url.searchParams.get("ratio") || "";
+  let room;
+  try { room = await fetchRoom(id); } catch (e) { return text("查询虎牙接口失败", 502); }
+  if (!room || !room.live || room.lines.length === 0) return text("主播未开播", 404);
+  const line = pickLine(room.lines, cdnWanted);
+  const streamUrl = buildStreamUrl(line, "flv", ratio);
+  if (!streamUrl) return text("未找到可用直播线路", 502);
+  const resp = await fetch(streamUrl, { headers: UPSTREAM_HEADERS, cf: { cacheTtl: 0, cacheEverything: false } });
+  if (!resp.ok || !resp.body) return text("上游直播流请求失败 " + resp.status, 502);
+  return new Response(resp.body, {
+    status: 200,
+    headers: {
+      "Content-Type": "video/x-flv",
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": "*",
     },
