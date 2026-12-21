@@ -763,16 +763,15 @@ async function fetchKuaishouShare(code) {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   const html = (await resp.text()).replace(/\\u002F/g, "/").replace(/\\\//g, "/");
-  const nickM = html.match(/"user_name":"([^"]+)"/);
+  const nickM = html.match(/"user_name":"([^"]+)"/) || html.match(/"userName":"([^"]+)"/) || html.match(/"name":"([^"]+)","description"/);
   const capM = html.match(/"caption":"([^"]*)"/);
   const living = /"living":true/.test(html);
-  // 优先最高档 HLS（multiResolutionHlsPlayUrls 里 defaultSelect 的 super 档）
+  // 收集全部 HLS 地址，按档位后缀 L<数字> 取最高档（SdL0 最低，HdL2 蓝光4M）
   let hls = "";
-  const superM = html.match(/"type":"super"[^}]*?"url":"(https:[^"]+\.m3u8[^"]*)"/);
-  if (superM) hls = superM[1];
-  if (!hls) {
-    const hlsM = html.match(/"hlsPlayUrl":"(https:[^"]+\.m3u8[^"]*)"/);
-    if (hlsM) hls = hlsM[1];
+  const allHls = [...html.matchAll(/https:[^"\\ ]+\.m3u8[^"\\ ]*/g)].map((m) => m[0]);
+  if (allHls.length) {
+    const rank = (u) => { const m = u.match(/L(\d)\.m3u8/); return m ? Number(m[1]) : 0; };
+    hls = allHls.sort((a, b) => rank(b) - rank(a))[0];
   }
   return { live: living && !!hls, nick: nickM ? nickM[1] : "", title: capM ? capM[1] : "", hls };
 }
