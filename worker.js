@@ -641,18 +641,53 @@ async function fetchDouyin(webRid) {
 }
 
 
+async function resolveDouyinShareOnce(code, ua) {
+  // v.douyin.com 对不同出口/UA 的跳转不稳定：手动跟多跳，
+  // 每跳的 Location 和最终页面正文里都找 reflow 房间 id / web_rid。
+  let next = `https://v.douyin.com/${code}/`;
+  let lastInfo = "";
+  for (let hop = 0; hop < 4 && next; hop++) {
+    const resp = await fetch(next, {
+      headers: { "User-Agent": ua, "Accept-Language": "zh-CN,zh;q=0.9" },
+      redirect: "manual",
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    const loc = resp.headers.get("location") || "";
+    lastInfo = "status=" + resp.status + " loc=" + (loc ? loc.split("?")[0].slice(0, 90) : "-");
+    const m = loc.match(/reflow\/(\d+)/) || loc.match(/[?&]room_id=(\d{10,})/);
+    if (m) return { roomId: m[1] };
+    const wm = loc.match(/live\.douyin\.com\/(\d{6,})/);
+    if (wm) return { webRid: wm[1] };
+    if (resp.status >= 300 && resp.status < 400 && loc) {
+      next = new URL(loc, next).toString();
+      continue;
+    }
+    const body = await resp.text().catch(() => "");
+    const bm = body.match(/reflow\/(\d{10,})/) || body.match(/"room_id"\s*:\s*"?(\d{10,})/);
+    if (bm) return { roomId: bm[1] };
+    const bw = body.match(/"web_rid"\s*:\s*"?(\d{6,})/);
+    if (bw) return { webRid: bw[1] };
+    break;
+  }
+  throw new Error("分享链接解析失败 " + lastInfo);
+}
+
 async function fetchDouyinShare(code) {
-  const resp = await fetch(`https://v.douyin.com/${code}/`, {
-    headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15" },
-    redirect: "manual",
-    cf: { cacheTtl: 0, cacheEverything: false },
-  });
-  const loc = resp.headers.get("location") || "";
-  const m = loc.match(/reflow\/(\d+)/);
-  if (!m) throw new Error("分享链接解析失败");
-  const roomId = m[1];
-  const info = await fetch(`https://webcast.amemv.com/webcast/room/reflow/info/?room_id=${roomId}&type_id=0&live_id=1&app_id=1128`, {
-    headers: { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15" },
+  const uas = [
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15",
+    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
+    DOUYIN_HEADERS["User-Agent"],
+  ];
+  let resolved = null;
+  let lastErr = null;
+  for (const ua of uas) {
+    try { resolved = await resolveDouyinShareOnce(code, ua); break; }
+    catch (e) { lastErr = e; }
+  }
+  if (!resolved) throw lastErr || new Error("分享链接解析失败");
+  if (resolved.webRid) return fetchDouyin(resolved.webRid);
+  const info = await fetch(`https://webcast.amemv.com/webcast/room/reflow/info/?room_id=${resolved.roomId}&type_id=0&live_id=1&app_id=1128`, {
+    headers: { "User-Agent": uas[0] },
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   const j = await info.json();
@@ -661,13 +696,18 @@ async function fetchDouyinShare(code) {
   const su = room.stream_url || {};
   const hlsMap = su.hls_pull_url_map || {};
   const flvMap = su.flv_pull_url || {};
-  return {
+  const out = {
     live: String(room.status) === "2",
-    nick: (j.data.user && j.data.user.nickname) || "",
+    nick: (j.data.user && j.data.user.nickname) || (room.owner && room.owner.nickname) || "",
     title: room.title || "",
     hls: hlsMap.FULL_HD1 || hlsMap.HD1 || su.hls_pull_url || "",
     flv: flvMap.FULL_HD1 || flvMap.HD1 || "",
   };
+  // reflow 没给流时，用 owner.web_rid 走已验证通的网页进房接口
+  if (out.live && !out.hls && !out.flv && room.owner && room.owner.web_rid) {
+    try { return await fetchDouyin(String(room.owner.web_rid)); } catch (e) {}
+  }
+  return out;
 }
 
 async function douyinSharePlay(url, code) {
