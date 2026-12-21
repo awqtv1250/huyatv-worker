@@ -33,7 +33,7 @@ export default {
 
     const douyuMatch = path.match(/^\/douyu\/(\d{1,12})$/);
     if (douyuMatch) return douyuPlay(url, douyuMatch[1]);
-    const douyinShareMatch = path.match(/^\/douyin\/share\/([A-Za-z0-9]+)\.m3u8$/);
+    const douyinShareMatch = path.match(/^\/douyin\/share\/([A-Za-z0-9_-]+)\.m3u8$/);
     if (douyinShareMatch) return douyinSharePlay(url, douyinShareMatch[1]);
     const douyinMatch = path.match(/^\/douyin\/(\d{1,15})\.m3u8$/);
     if (douyinMatch) return douyinPlay(url, douyinMatch[1]);
@@ -116,7 +116,7 @@ async function playlist(url) {
       return { id, name, group: "斗鱼直播", logo: "", platform };
     }));
   } else if (platform === "douyin" && url.searchParams.get("share")) {
-    const code = url.searchParams.get("share").replace(/[^A-Za-z0-9]/g, "");
+    const code = url.searchParams.get("share").replace(/[^A-Za-z0-9_-]/g, "");
     let name = "抖音直播";
     try { const r = await fetchDouyinShare(code); if (r && r.nick) name = r.nick; } catch (e) {}
     list = [{ id: code, name, group: "抖音直播", logo: "", platform: "douyin-share" }];
@@ -920,7 +920,7 @@ function homepage(url) {
   }
   function build() {
     var raw = room.value.trim();
-    var shareMatch = raw.match(/v\.douyin\.com\/([A-Za-z0-9]+)/);
+    var shareMatch = raw.match(/v\.douyin\.com\/([A-Za-z0-9_-]+)/);
     if (platform === 'douyin' && shareMatch) {
       var code = shareMatch[1];
       var su = location.origin + '/douyin/share/' + code + '.m3u8';
