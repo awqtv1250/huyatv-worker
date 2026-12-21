@@ -35,6 +35,8 @@ export default {
     if (douyuMatch) return douyuPlay(url, douyuMatch[1]);
     const douyinShareMatch = path.match(/^\/douyin\/share\/([A-Za-z0-9_-]+)\.m3u8$/);
     if (douyinShareMatch) return douyinSharePlay(url, douyinShareMatch[1]);
+    const ksShareMatch = path.match(/^\/kuaishou\/share\/([A-Za-z0-9_-]+)\.m3u8$/);
+    if (ksShareMatch) return kuaishouSharePlay(url, ksShareMatch[1]);
     const douyinMatch = path.match(/^\/douyin\/(\d{1,15})\.m3u8$/);
     if (douyinMatch) return douyinPlay(url, douyinMatch[1]);
     if (path === "/api/douyu" || path === "/api/douyin") {
@@ -120,6 +122,11 @@ async function playlist(url) {
     let name = "抖音直播";
     try { const r = await fetchDouyinShare(code); if (r && r.nick) name = r.nick; } catch (e) {}
     list = [{ id: code, name, group: "抖音直播", logo: "", platform: "douyin-share" }];
+  } else if (platform === "kuaishou" && url.searchParams.get("share")) {
+    const code = url.searchParams.get("share").replace(/[^A-Za-z0-9_-]/g, "");
+    let name = "快手直播";
+    try { const r = await fetchKuaishouShare(code); if (r && r.nick) name = r.nick; } catch (e) {}
+    list = [{ id: code, name, group: "快手直播", logo: "", platform: "kuaishou-share" }];
   } else if (idsParam && platform === "douyin") {
     const ids = idsParam.split(",").map((s) => s.trim()).filter((s) => /^\d{1,15}$/.test(s)).slice(0, 100);
     list = await Promise.all(ids.map(async (id) => {
@@ -145,6 +152,8 @@ async function playlist(url) {
       out += `${url.origin}/douyu/${c.id}\n`;
     } else if (c.platform === "douyin-share") {
       out += `${url.origin}/douyin/share/${c.id}.m3u8\n`;
+    } else if (c.platform === "kuaishou-share") {
+      out += `${url.origin}/kuaishou/share/${c.id}.m3u8\n`;
     } else if (c.platform === "douyin") {
       out += `${url.origin}/douyin/${c.id}.m3u8\n`;
     } else if (url.searchParams.get("mode") === "proxy") {
@@ -740,6 +749,62 @@ async function douyinSharePlay(url, code) {
   return new Response(null, { status: 302, headers: { Location: hlsUrl, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
 }
 
+
+const KUAISHOU_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+  "Accept-Language": "zh-CN,zh;q=0.9",
+};
+
+async function fetchKuaishouShare(code) {
+  // 快手匿名接口被风控；手机分享链接落地页 SSR 里有直播流，匿名可取
+  const resp = await fetch(`https://v.kuaishou.com/${code}`, {
+    headers: KUAISHOU_HEADERS,
+    redirect: "follow",
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  const html = (await resp.text()).replace(/\\u002F/g, "/").replace(/\\\//g, "/");
+  const nickM = html.match(/"user_name":"([^"]+)"/);
+  const capM = html.match(/"caption":"([^"]*)"/);
+  const living = /"living":true/.test(html);
+  // 优先最高档 HLS（multiResolutionHlsPlayUrls 里 defaultSelect 的 super 档）
+  let hls = "";
+  const superM = html.match(/"type":"super"[^}]*?"url":"(https:[^"]+\.m3u8[^"]*)"/);
+  if (superM) hls = superM[1];
+  if (!hls) {
+    const hlsM = html.match(/"hlsPlayUrl":"(https:[^"]+\.m3u8[^"]*)"/);
+    if (hlsM) hls = hlsM[1];
+  }
+  return { live: living && !!hls, nick: nickM ? nickM[1] : "", title: capM ? capM[1] : "", hls };
+}
+
+async function kuaishouSharePlay(url, code) {
+  let r;
+  try { r = await fetchKuaishouShare(code); }
+  catch (e) { return text("快手分享链接解析失败：" + e.message, 502); }
+  if (!r.live) return text(`主播「${r.nick || code}」当前未开播或分享链接已失效`, 404);
+  try {
+    const resp = await fetch(r.hls, {
+      headers: { ...KUAISHOU_HEADERS, Referer: "https://v.m.chenzhongtech.com/" },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    if (resp.ok) {
+      const body = await resp.text();
+      if (body.includes("#EXTM3U")) {
+        const rewritten = body.split("\n").map((line) => {
+          const t = line.trim();
+          if (!t || t.startsWith("#")) return line;
+          return new URL(t, r.hls).toString();
+        }).join("\n");
+        return new Response(rewritten, {
+          status: 200,
+          headers: { "Content-Type": "application/vnd.apple.mpegurl; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" },
+        });
+      }
+    }
+  } catch (e) {}
+  return new Response(null, { status: 302, headers: { Location: r.hls, "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+}
+
 async function douyinPlay(url, id) {
   let r;
   try { r = await fetchDouyin(id); }
@@ -853,13 +918,14 @@ function homepage(url) {
 <div class="wrap">
   <span class="badge">实时解析 · 禁用缓存 · 多线路自动选择</span>
   <h1>直播<span class="accent">解析</span></h1>
-  <p class="sub">支持虎牙、斗鱼、抖音。输入直播房间号，生成 M3U 订阅地址，填进电视或手机播放器就能看直播。每次点开频道都会实时生成最新直播地址，订阅不会过期。</p>
+  <p class="sub">支持虎牙、斗鱼、抖音、快手。输入直播房间号，生成 M3U 订阅地址，填进电视或手机播放器就能看直播。每次点开频道都会实时生成最新直播地址，订阅不会过期。</p>
 
   <div class="card">
     <div class="row" style="margin-bottom:14px">
       <button type="button" class="plat" data-p="huya">虎牙</button>
       <button type="button" class="plat ghost" data-p="douyu">斗鱼</button>
       <button type="button" class="plat ghost" data-p="douyin">抖音</button>
+      <button type="button" class="plat ghost" data-p="kuaishou">快手</button>
     </div>
     <label for="room" id="roomlabel">虎牙房间号</label>
     <div class="row">
@@ -903,7 +969,7 @@ function homepage(url) {
   var result = document.getElementById('result');
   var link = document.getElementById('link');
   var platform = 'huya';
-  var platNames = { huya: '虎牙', douyu: '斗鱼', douyin: '抖音' };
+  var platNames = { huya: '虎牙', douyu: '斗鱼', douyin: '抖音', kuaishou: '快手' };
   document.querySelectorAll('.plat').forEach(function (b) {
     b.onclick = function () {
       platform = b.getAttribute('data-p');
@@ -920,6 +986,15 @@ function homepage(url) {
   }
   function build() {
     var raw = room.value.trim();
+    var ksMatch = raw.match(/v\.kuaishou\.com\/([A-Za-z0-9_-]+)/);
+    if (platform === 'kuaishou' && ksMatch) {
+      var kcode = ksMatch[1];
+      var ku = location.origin + '/kuaishou/share/' + kcode + '.m3u8';
+      link.textContent = ku;
+      document.getElementById('m3usingle').textContent = location.origin + '/m3u?platform=kuaishou&share=' + kcode;
+      result.classList.add('show');
+      return ku;
+    }
     var shareMatch = raw.match(/v\.douyin\.com\/([A-Za-z0-9_-]+)/);
     if (platform === 'douyin' && shareMatch) {
       var code = shareMatch[1];
